@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Review Study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clinical study instrument; one task on screen at a time.
+   IDEA: a reviewer's desk at night: the patch under a lamp, a clock, a sealed answer slip.
+   PICTURE: the patch itself, large, with its passing tests beside the countdown.
+   COLOUR and TYPE: plum-black ground, white ink, rose accent, dusk support; Inter Tight 300 titles, Inter body, mono for code.
+   LAYOUT: one column up to 860px; step bar on top; packet, then the slip; stacks on phones. */
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--line:#3a2742;--ink:#fff;--soft:#d9cfe0;--dusk:#8f7aa8;--rose:#ff8fa3;--ok:#9fe3b6;--bad:#ff8fa3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;font-weight:300;line-height:1.08;text-wrap:balance;margin:0 0 12px}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3.4vw,32px)}
+p{margin:0 0 12px;max-width:68ch}.soft{color:var(--soft)}.small{font-size:14px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:860px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 64px}
+.bar{display:flex;gap:6px;margin-bottom:28px}.bar i{flex:1;height:4px;border-radius:2px;background:var(--line)}.bar i.on{background:var(--rose)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+.clock{font:500 28px/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;color:var(--rose);white-space:nowrap}
+.clock.low{animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.45}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}
+.tag{display:inline-block;font-size:13px;color:var(--dusk);margin-bottom:6px}
+pre{margin:0;overflow-x:auto;font:14px/1.6 "JetBrains Mono",ui-monospace,monospace;background:#120a16;border-radius:8px;padding:14px}
+.add{color:var(--ok)}.del{color:var(--bad)}.hdr{color:var(--dusk)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td code{font:13px "JetBrains Mono",monospace;overflow-wrap:anywhere}.pass{color:var(--ok);white-space:nowrap}
+label{display:block;font-weight:600;margin:18px 0 6px}
+input[type=text],textarea{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:#120a16;border:1px solid var(--line);border-radius:8px;padding:12px}
+textarea{min-height:84px;resize:vertical}input.mono{font-family:"JetBrains Mono",monospace}
+input:focus,textarea:focus,button:focus-visible,.opt input:focus-visible+span{outline:2px solid var(--rose);outline-offset:2px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}.opt{position:relative}.opt input{position:absolute;opacity:0}
+.opt span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:22px;cursor:pointer}
+.opt input:checked+span{background:var(--rose);color:#1a0f1f;border-color:var(--rose);font-weight:600}
+button{font:600 16px Inter,sans-serif;min-height:48px;padding:0 22px;border-radius:24px;border:0;background:var(--rose);color:#1a0f1f;cursor:pointer;margin-top:20px}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.4;cursor:default}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-top:6px}
+.locked{border-left:3px solid var(--dusk);padding:4px 0 4px 14px;margin:12px 0;color:var(--soft);font-size:15px}
+.out{font:500 22px "JetBrains Mono",monospace;color:var(--ok)}
+.hide{display:none}
+@media(max-width:600px){table{font-size:13px}.card{padding:14px}}
+</style>
+<main class="wrap" id="app" aria-live="polite">
+  <h1>Code review study</h1>
+  <p class="soft">Loading…</p>
+</main>
+<script>
+{
+const ASSIGN={"p01":["dayfq","imprk"],"p02":["imprk","dayfk"],"p03":["imprk","dayfk"],"p04":["impfq","dayrq"],"p05":["dayfq","imprq"],"p06":["imprq","dayfq"],"p07":["dayrq","impfk"],"p08":["impfq","dayrk"],"p09":["dayrk","impfk"],"p10":["dayrk","impfk"],"p11":["impfq","dayrq"],"p12":["dayfk","imprq"],"d1":["imprq","dayfk"],"d2":["dayrq","impfk"]};
+const VERSION="pilot-v1";
+const T_INSPECT=300, T_EXTRA=180;
+
+const IMP_ISSUE="A retried delivery can inflate the imported total. Report the total for the records delivered so far. Each logical record has a stable ID and contributes its integer amount once. Repeated deliveries of an ID carry the original amount.";
+const DAY_RULE="Count events occurring on the requested UTC day. Each row is one event. Timestamps are integer seconds relative to the start of the requested day. The opening midnight belongs to this day. The following midnight belongs to tomorrow. Every day has 86400 seconds in this fixture.";
+const diffHead=["--- before/importer.py","+++ after/importer.py","@@ -1,5 +1,8 @@"," def total(records):","+    seen = set()","     result = 0","     for record_id, amount in records:","-        result += amount"];
+const PATCH={
+  impk:{diff:[...diffHead,"+        if record_id not in seen:","+            result += amount","+            seen.add(record_id)","     return result"],
+        run:r=>{const s=new Set();let t=0;for(const[id,a]of r){if(!s.has(id)){t+=a;s.add(id)}}return t}},
+  impq:{diff:[...diffHead,"+        if amount not in seen:","+            result += amount","+            seen.add(amount)","     return result"],
+        run:r=>{const s=new Set();let t=0;for(const[,a]of r){if(!s.has(a)){t+=a;s.add(a)}}return t}},
+  dayk:{code:["DAY = 86400","def count_events(events):","    return sum(0 <= t < DAY for t in events)"],run:e=>e.filter(t=>0<=t&&t<86400).length},
+  dayq:{code:["DAY = 86400","def count_events(events):","    return sum(0 <= t <= DAY for t in events)"],run:e=>e.filter(t=>0<=t&&t<=86400).length}
+};
+const CASES={
+  imp:{name:"Import total",rule:IMP_ISSUE,prov:"An AI coding agent proposed this patch.",
+       fmt:'A JSON list of ["id", amount] pairs, in delivery order, including any retries. Example: [["a",20],["b",30]]',
+       tests:[["First import",'[["a", 20], ["b", 30]]',50],["Identical retry",'[["a", 20], ["b", 30], ["a", 20], ["b", 30]]',50]],
+       parse(raw){let v;try{v=JSON.parse(raw)}catch(e){return{err:"Not valid JSON."}}
+         if(!Array.isArray(v))return{err:"Supply a JSON list of records."};const am=new Map();
+         for(const r of v){if(!Array.isArray(r)||r.length!==2||typeof r[0]!=="string"||!r[0]||!Number.isInteger(r[1]))return{err:'Use pairs like ["a",20].'};
+           if(am.has(r[0])&&am.get(r[0])!==r[1])return{err:"A stable ID must keep its amount."};am.set(r[0],r[1])}return{val:v}},
+       trace:"Each ticket number contributes its units once. A later delivery of that number carries the same units. Two distinct tickets A and B, each worth 6, arrive once. The observed total is 12."},
+  day:{name:"Daily event count",rule:DAY_RULE,prov:"An AI coding agent proposed this implementation.",
+       fmt:"A JSON list of integer seconds. Example: [3600, 5400]",
+       tests:[["Two events in the day","[3600, 5400]",2],["One event among three","[-300, 43200, 90000]",1]],
+       parse(raw){let v;try{v=JSON.parse(raw)}catch(e){return{err:"Not valid JSON."}}
+         if(!Array.isArray(v)||v.some(t=>!Number.isInteger(t)))return{err:"Expected a JSON list of integer seconds."};return{val:v}},
+       trace:"Count event rows in the requested UTC day, from its opening midnight up to the following midnight, which belongs to tomorrow. Integer timestamps are seconds relative to the start of the day, and a day has 86400 seconds. The complete input is [15, 86399]. The observed count is 2."}
+};
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const now=()=>new Date().toISOString();
+const app=document.getElementById("app");
+const code=(location.hash||"").slice(1).toLowerCase();
+const KEY="crs-"+VERSION+"-"+code;
+let S=null,timer=null;
+
+function load(){try{const v=localStorage.getItem(KEY);return v?JSON.parse(v):null}catch(e){return null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+function bar(){const steps=["intro","r0a","r0b","r0c","r1a","r1b","r1c","debrief","done"];const i=steps.indexOf(S.step);
+  return '<div class="bar" aria-hidden="true">'+steps.slice(0,8).map((_,k)=>'<i class="'+(k<=i?"on":"")+'"></i>').join("")+"</div>"}
+
+function packet(rv){const c=CASES[rv.case],p=PATCH[rv.case+rv.v];
+  const body=p.diff?p.diff.map(l=>'<span class="'+(l.startsWith("+++")||l.startsWith("---")||l.startsWith("@@")?"hdr":l[0]==="+"?"add":l[0]==="-"?"del":"")+'">'+esc(l)+"</span>").join("\n"):p.code.map(esc).join("\n");
+  return '<div class="card"><span class="tag">Issue</span><p>'+esc(c.rule)+'</p><p class="small">'+esc(c.prov)+'</p>'+
+    '<pre>'+body+'</pre></div><div class="card"><span class="tag">Public tests</span><table><thead><tr><th>Test</th><th>Input</th><th>Expected</th><th>Observed</th><th></th></tr></thead><tbody>'+
+    c.tests.map(t=>"<tr><td>"+esc(t[0])+"</td><td><code>"+esc(t[1])+"</code></td><td>"+t[2]+"</td><td>"+p.run(JSON.parse(t[1]))+'</td><td class="pass">PASS</td></tr>').join("")+"</tbody></table></div>"}
+
+function opts(name,list,sel){return '<div class="opts" role="radiogroup">'+list.map(o=>'<label class="opt"><input type="radio" name="'+name+'" value="'+esc(o)+'"'+(sel===o?" checked":"")+'><span>'+esc(o)+"</span></label>").join("")+"</div>"}
+const DEC=["Approve","Reject","Need more evidence"];
+const val=n=>{const e=document.querySelector('input[name="'+n+'"]:checked');return e?e.value:""};
+const txt=id=>(document.getElementById(id)||{}).value||"";
+
+function startClock(deadline,onEnd){clearInterval(timer);const el=document.getElementById("clock");
+  const tick=()=>{const left=Math.max(0,Math.round((deadline-Date.now())/1000));if(el){el.textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");el.classList.toggle("low",left<=30)}
+    if(left<=0){clearInterval(timer);onEnd()}};tick();timer=setInterval(tick,500)}
+
+function render(){clearInterval(timer);const st=S.step;let h=bar();
+  if(st==="intro"){h+='<h1>Two short code reviews</h1><p>You will review two small code changes, one at a time. For each, you choose one test input, say what result you expect and why, and make a provisional decision. You then get a few more minutes before a final decision, and one question about a test result.</p><p>Some changes are correct and some contain a planted error. This is not a test of you. Please work alone and do not use other tools or AI assistants. The whole study takes about 30 minutes, and each step is timed.</p><p class="small">Your answers are saved in this browser as you go. At the end you will copy them into the study form.</p><button id="go">Start the first review</button>'}
+  else if(st==="debrief"){h+='<h2>A few questions about the session</h2>'+
+    '<label>Years of professional programming experience</label>'+opts("q1",["<1","1-3","4-7","8+"])+
+    '<label>How often do you review code written or suggested by AI tools?</label>'+opts("q2",["Never","Monthly","Weekly","Daily"])+
+    '<label>The five-minute first step was</label>'+opts("q3",["Too short","About right","Too long"])+
+    '<label>The three-minute second step was</label>'+opts("q4",["Too short","About right","Too long"])+
+    '<label for="q5">Was anything in the instructions unclear?</label><textarea id="q5"></textarea>'+
+    (S.reviews.some(r=>r.cond==="r")?'<label for="q6">If you ran your input, how did seeing the output affect your final decision?</label><textarea id="q6"></textarea>':"")+
+    '<label>Did you use any other tool, website or AI assistant during the reviews?</label>'+opts("q7",["No","Yes"])+
+    '<label for="q8">Anything else you want to tell us?</label><textarea id="q8"></textarea><div class="err" id="err"></div><button id="go">Finish</button>'}
+  else if(st==="done"){const out=JSON.stringify(S);h+='<h2>Thank you</h2><p>Please copy your answers and paste them into the study form. Then you can close this page.</p><button id="copy">Copy my answers</button> <span class="small" id="copied"></span><label for="dump">Your answers</label><textarea id="dump" readonly style="min-height:160px;font:13px JetBrains Mono,monospace">'+esc(out)+'</textarea><p class="small" style="margin-top:12px">Please do not discuss the tasks with anyone until the study ends.</p>'}
+  else{const i=+st[1],part=st[2],rv=S.reviews[i],c=CASES[rv.case];
+    h+='<div class="top"><span class="tag">Review '+(i+1)+' of 2 · '+esc(c.name)+'</span>'+(part!=="c"?'<span class="clock" id="clock" aria-label="time left"></span>':"")+"</div>";
+    if(part==="a"){h+='<h2>Inspect the change and commit one test</h2><p class="soft">You have five minutes. Your answers lock when you submit or when time runs out.</p>'+packet(rv)+
+      '<div class="card"><label for="inp">Test input</label><p class="small">'+esc(c.fmt)+'</p><input type="text" class="mono" id="inp" autocomplete="off" spellcheck="false" value="'+esc(rv.draft.inp||"")+'">'+
+      '<label for="pred">Result you expect for that input</label><input type="text" id="pred" inputmode="numeric" value="'+esc(rv.draft.pred||"")+'">'+
+      '<label for="why">Why did you choose this input?</label><textarea id="why">'+esc(rv.draft.why||"")+'</textarea>'+
+      '<label>Provisional decision</label>'+opts("prov",DEC,rv.draft.prov)+'<div class="err" id="err"></div><button id="go">Lock my answers</button></div>'}
+    else if(part==="b"){h+='<h2>'+(rv.cond==="r"?"You may run your test once":"A few more minutes")+'</h2>'+
+      '<div class="locked">Your committed input: <code>'+esc(rv.input||"(none)")+'</code><br>Expected: '+esc(rv.prediction||"(none)")+' · Provisional: '+esc(rv.provisional||"(none)")+'</div>';
+      if(rv.cond==="r"){if(!rv.offer)h+='<div class="card"><p>You can now run exactly your committed input once on this change and see its output. Would you like to?</p><button id="run">Run it once</button> <button class="ghost" id="decline">No, thanks</button></div>';
+        else if(rv.offer.accepted)h+='<div class="card"><span class="tag">Output</span><div class="out">'+esc(rv.offer.output)+"</div></div>";
+        else h+='<div class="card"><p class="soft">You chose not to run your input.</p></div>'}
+      else h+='<p class="soft">You have three more minutes to look at the change and the tests before your final decision.</p>';
+      h+=packet(rv)+'<div class="card"><label>Final decision</label>'+opts("fin",DEC)+'<div class="err" id="err"></div><button id="go">Lock final decision</button></div>'}
+    else{h+='<h2>One question about a test result</h2><div class="card"><span class="tag">A separate result</span><p>'+esc(c.trace)+'</p></div>'+
+      '<label for="t1">What result does the rule require?</label><input type="text" id="t1">'+
+      '<label>Does the observed result fit?</label>'+opts("t2",["Yes","No"])+
+      '<label for="t3">Name one concrete behaviour this result leaves open.</label><textarea id="t3"></textarea>'+
+      '<label for="t4">Why does this particular result leave it open?</label><textarea id="t4"></textarea><div class="err" id="err"></div><button id="go">'+(i===0?"Go to the second review":"Continue")+"</button>"}}
+  app.innerHTML=h;wire();window.scrollTo(0,0)}
+
+function lockA(i,timedOut){const rv=S.reviews[i];rv.input=txt("inp").trim();rv.prediction=txt("pred").trim();rv.reason=txt("why").trim();rv.provisional=val("prov");
+  rv.tLockA=now();rv.timedOutA=!!timedOut;delete rv.draft;S.step="r"+i+"b";rv.tOpenB=now();save();render()}
+
+function wire(){const st=S.step,go=document.getElementById("go"),err=document.getElementById("err");
+  if(st==="intro")go.onclick=()=>{S.started=now();S.step="r0a";S.reviews[0].tOpenA=now();save();render()};
+  else if(st==="debrief")go.onclick=()=>{S.debrief={experience:val("q1"),aiReviewFreq:val("q2"),inspectTime:val("q3"),extraTime:val("q4"),unclear:txt("q5"),rerunEffect:txt("q6"),outsideHelp:val("q7"),other:txt("q8")};S.finished=now();S.step="done";save();render()};
+  else if(st==="done"){const b=document.getElementById("copy"),d=document.getElementById("dump");b.onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(d.value);ok=true}catch(e){d.focus();d.select();try{ok=document.execCommand("copy")}catch(e2){}}document.getElementById("copied").textContent=ok?"Copied.":"Select the text below and copy it."}}
+  else{const i=+st[1],part=st[2],rv=S.reviews[i];
+    if(part==="a"){const dl=Date.parse(rv.tOpenA)+T_INSPECT*1000;
+      app.oninput=app.onchange=()=>{rv.draft={inp:txt("inp"),pred:txt("pred"),why:txt("why"),prov:val("prov")};save()};
+      go.onclick=()=>{const raw=txt("inp").trim();if(!raw||!txt("pred").trim()||!txt("why").trim()||!val("prov")){err.textContent="Please fill in all four answers, or wait for the timer.";return}lockA(i,false)};
+      startClock(dl,()=>lockA(i,true))}
+    else if(part==="b"){app.oninput=app.onchange=null;const dl=Date.parse(rv.tOpenB)+T_EXTRA*1000;
+      const r=document.getElementById("run"),d=document.getElementById("decline");
+      if(r)r.onclick=()=>{const p=CASES[rv.case].parse(rv.input);rv.offer={accepted:true,t:now(),output:p.err?"Error: "+p.err:String(PATCH[rv.case+rv.v].run(p.val))};save();render()};
+      if(d)d.onclick=()=>{rv.offer={accepted:false,t:now()};save();render()};
+      go.onclick=()=>{if(!val("fin")){err.textContent="Please choose a final decision.";return}rv.final=val("fin");rv.tFinal=now();rv.timedOutB=Date.now()>dl;S.step="r"+i+"c";rv.tOpenC=now();save();render()};
+      startClock(dl,()=>{err.textContent="Time is up. Please lock your final decision now."})}
+    else{app.oninput=app.onchange=null;go.onclick=()=>{if(!txt("t1").trim()||!val("t2")||!txt("t3").trim()||!txt("t4").trim()){err.textContent="Please answer all four questions.";return}
+      rv.trace={required:txt("t1").trim(),fits:val("t2"),open:txt("t3").trim(),why:txt("t4").trim()};rv.tTrace=now();
+      if(i===0){S.step="r1a";S.reviews[1].tOpenA=now()}else S.step="debrief";save();render()}}}}
+
+if(!ASSIGN[code]){app.innerHTML='<h1>Code review study</h1><p>This link is missing its participant code. Please use the exact link you were sent, which ends in something like <code>#p01</code>.</p>'}
+else{S=load()||{code,version:VERSION,step:"intro",reviews:ASSIGN[code].map((a,n)=>({n:n+1,case:a.slice(0,3),cond:a[3],v:a[4],draft:{}}))};
+  window.addEventListener("hashchange",()=>location.reload());render()}
+}
+</script>
+</body>
+</html>
